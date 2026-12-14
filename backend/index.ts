@@ -23,9 +23,13 @@ const pool = new Pool({
 attachDatabasePool(pool);
 const db = drizzle(pool, { schema });
 
+const ORIGIN_SECRET = (process.env.ORIGIN_SECRET || "").trim();
+if (!ORIGIN_SECRET) {
+  throw new Error("ORIGIN_SECRET must be configured");
+}
+
 const ALLOWED_ORIGINS = (
-  process.env.ALLOWED_ORIGINS ||
-  "https://salonvarzeshi.github.io,http://localhost:3000"
+  process.env.ALLOWED_ORIGINS || "https://salonvarzeshi.github.io"
 )
   .split(",")
   .map((o) => o.trim())
@@ -194,6 +198,15 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const app = new Hono();
+
+// Reject direct requests to the Neon Function URL that bypass Cloudflare
+app.use("*", async (c, next) => {
+  const providedSecret = c.req.header("x-secret");
+  if (!providedSecret || !timingSafeEqualString(providedSecret, ORIGIN_SECRET)) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+  await next();
+});
 
 app.use(
   "*",

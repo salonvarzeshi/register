@@ -16,8 +16,8 @@ export default defineConfig({
           value: process.env.ADMIN_SESSION_SECRET,
           required: true,
         },
-        ALLOWED_ORIGINS:
-          "https://salonvarzeshi.github.io,http://localhost:3000",
+        ORIGIN_SECRET: { value: process.env.ORIGIN_SECRET, required: true },
+        ALLOWED_ORIGINS: "https://salonvarzeshi.github.io",
       },
     },
   },
