@@ -18,7 +18,7 @@ export default function AdminPage() {
   const [session, setSession] = useState<AdminSession | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
 
-  const [username, setUsername] = useState("root");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -190,7 +190,7 @@ export default function AdminPage() {
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="root"
+              placeholder="نام کاربری"
               className="w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-2.5 text-left text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
             />
           </div>
@@ -210,7 +210,7 @@ export default function AdminPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="در حالت موقت خالی بگذارید"
+              placeholder="••••••••"
               className="w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-2.5 text-left text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
             />
           </div>
