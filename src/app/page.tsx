@@ -19,9 +19,6 @@ export default function HomePage() {
               <h1 className="text-base font-bold text-white sm:text-lg">
                 سامانه ثبت‌نام ورزشی
               </h1>
-              <p className="text-xs text-slate-400">
-                ثبت اطلاعات بازیکنان و وضعیت بیمه ورزشی
-              </p>
             </div>
           </div>
         </div>

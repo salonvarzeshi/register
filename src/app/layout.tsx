@@ -11,8 +11,16 @@ const vazirmatn = Vazirmatn({
 
 export const metadata: Metadata = {
   title: "سامانه ثبت‌نام ورزشکاران | سالن ورزشی",
-  description:
-    "فرم ثبت‌نام آنلاین ورزشکاران و تیم‌ها با بررسی کارت بیمه ورزشی و پنل مدیریت اختصاصی",
+  description: "فرم اختصاصی ثبت نام آنلاین ورزشکاران و تیم‌ها",
+  openGraph: {
+    title: "سامانه ثبت‌نام ورزشکاران | سالن ورزشی",
+    description: "فرم اختصاصی ثبت نام آنلاین ورزشکاران و تیم‌ها",
+  },
+  twitter: {
+    card: "summary",
+    title: "سامانه ثبت‌نام ورزشکاران | سالن ورزشی",
+    description: "فرم اختصاصی ثبت نام آنلاین ورزشکاران و تیم‌ها",
+  },
 };
 
 export default function RootLayout({
