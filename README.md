@@ -1,31 +1,24 @@
 # register
 
-سامانه آنلاین ثبت‌نام ورزشکاران و تیم‌ها با پنل مدیریت امن، ساخته شده با **Next.js App Router** و **Neon** (Lakebase Postgres + Managed Better Auth + Object Storage خصوصی).
+سامانه آنلاین ثبت‌نام ورزشکاران و تیم‌ها روی **GitHub Pages** با بک‌اند **Neon Functions** (Hono + Drizzle ORM + Lakebase Postgres).
 
-## امکانات و امنیت
+- **فرم ثبت‌نام:** `https://salonvarzeshi.github.io/register/`
+- **پنل ادمین:** `https://salonvarzeshi.github.io/register/admin`
 
-- **فرم ثبت‌نام فارسی (RTL):** نام و نام خانوادگی، کد ملی (اعتبارسنجی الگوریتم رسمی رقم کنترل)، شماره تماس موبایل ایرانی، نام تیم، وضعیت بیمه ورزشی و آپلود اختیاری عکس کارت بیمه ورزشی.
-- **ذخیره‌سازی امن فایل:** تصاویر کارت بیمه پس از بررسی Magic Bytes واقعی (فقط JPEG/PNG/WebP و حداکثر ۵ مگابایت) با نام UUID در باکت خصوصی Neon Object Storage (`insurance-cards`) ذخیره می‌شوند و فقط از طریق مسیر محافظت‌شده ادمین قابل مشاهده هستند.
-- **مقابله با ربات و سوءاستفاده:** فیلد Honeypot، بررسی Same-Origin، و Rate Limiting ماندگار در Postgres (با IP هش‌شده با HMAC).
-- **پنل ادمین محافظت‌شده (`/admin`):** احراز هویت با Neon Managed Better Auth و بررسی نقش `admin` در سرور، همراه با جستجو، فیلتر، تایید/رد/حذف، مشاهده امن تصویر کارت بیمه و خروجی CSV ایمن در برابر Formula Injection.
-- **هدرهای امنیتی HTTP:** `X-Content-Type-Options: nosniff`، `X-Frame-Options: DENY`، `Referrer-Policy`، `Permissions-Policy` و `Content-Security-Policy`.
+## معماری و امنیت
 
-## راه‌اندازی محلی
+- **فرانت‌اند استاتیک (`output: "export"` با `basePath: "/register"`):** از خروجی `out/` روی برنچ `gh-pages` در GitHub Pages منتشر می‌شود.
+- **بک‌اند API روی Neon Functions (`backend/index.ts`):**
+  - اعتبارسنجی کد ملی ایرانی (رقم کنترل mod-11) و نرمال‌سازی موبایل ایرانی (`09xxxxxxxxx`)، جلوگیری از کد ملی تکراری، و فیلد Honeypot ضد ربات.
+  - بخش آپلود تصویر کارت بیمه در فرم فقط به‌صورت اختیاری در رابط کاربری وجود دارد و در سرور ذخیره نمی‌شود.
+  - CORS محدود به دامنه `https://salonvarzeshi.github.io` (و `http://localhost:3000` برای توسعه محلی).
+  - احراز هویت ادمین با توکن امضاشده HMAC-SHA256، مقایسه timing-safe و پشتیبانی از هش `scrypt:<saltHex>:<hashHex>` از طریق متغیر محیطی `ADMIN_PASSWORD_HASH` روی Neon Function.
+  - خروجی CSV امن در برابر Formula Injection.
 
-1. نصب وابستگی‌ها:
-   ```bash
-   npm install
-   ```
-2. کپی `.env.example` به `.env.local` (یا دریافت متغیرها با `neon env pull`) و تنظیم `NEON_AUTH_COOKIE_SECRET` (حداقل ۳۲ بایت تصادفی).
-3. اجرای مایگریشن‌های دیتابیس:
-   ```bash
-   npm run db:migrate
-   ```
-4. ساخت اولین حساب ادمین به‌صورت تعاملی در ترمینال (ثبت‌نام عمومی پس از ساخت به‌طور خودکار بسته می‌شود):
-   ```bash
-   npm run admin:create
-   ```
-5. اجرای پروژه:
-   ```bash
-   npm run dev
-   ```
+## به‌روزرسانی رمز یا نام کاربری ادمین در بک‌اند
+
+نام کاربری و رمز عبور ادمین در `.env.local` (که در گیت ذخیره نمی‌شود) قرار گرفته و با دستور زیر به Neon Function منتقل می‌شود:
+
+```bash
+neon deploy --env .env.local
+```

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { registrationStatuses } from "@/db/schema";
+import { registrationStatuses } from "../db/schema";
 
 export const MAX_INSURANCE_CARD_BYTES = 5 * 1024 * 1024; // 5 MB
 

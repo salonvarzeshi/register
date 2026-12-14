@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   Check,
   Clock,
   Download,
-  Eye,
   Home,
   Loader2,
+  LogOut,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -16,7 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { SignOutButton } from "./SignOutButton";
+import { API_BASE_URL } from "@/lib/api";
 
 type RegistrationItem = {
   id: string;
@@ -25,9 +26,6 @@ type RegistrationItem = {
   phone: string;
   teamName: string;
   hasSportsInsurance: boolean;
-  hasInsuranceCard: boolean;
-  insuranceCardMime: string | null;
-  insuranceCardSize: number | null;
   status: "pending" | "approved" | "rejected";
   createdAt: string;
   updatedAt: string;
@@ -68,11 +66,15 @@ const STATUS_BADGES: Record<
 };
 
 export function AdminDashboard({
-  adminEmail,
-  adminName,
+  token,
+  adminUsername,
+  passwordProtected,
+  onSignOut,
 }: {
-  adminEmail: string;
-  adminName?: string | null;
+  token: string;
+  adminUsername: string;
+  passwordProtected: boolean;
+  onSignOut: () => void;
 }) {
   const [items, setItems] = useState<RegistrationItem[]>([]);
   const [stats, setStats] = useState<Stats>({
@@ -97,14 +99,9 @@ export function AdminDashboard({
   const [page, setPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const [viewingCard, setViewingCard] = useState<{
-    id: string;
-    fullName: string;
-  } | null>(null);
-  const [cardError, setCardError] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -129,9 +126,19 @@ export function AdminDashboard({
       }
 
       const res = await fetch(
-        `/api/admin/registrations?${params.toString()}`,
-        { cache: "no-store" },
+        `${API_BASE_URL}/api/admin/registrations?${params.toString()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          cache: "no-store",
+        },
       );
+
+      if (res.status === 401) {
+        onSignOut();
+        return;
+      }
 
       if (!res.ok) {
         const errBody = (await res.json().catch(() => ({}))) as {
@@ -154,7 +161,7 @@ export function AdminDashboard({
     } finally {
       setLoading(false);
     }
-  }, [debouncedQuery, insuranceFilter, page, statusFilter]);
+  }, [debouncedQuery, insuranceFilter, onSignOut, page, statusFilter, token]);
 
   useEffect(() => {
     void fetchRegistrations();
@@ -167,11 +174,22 @@ export function AdminDashboard({
     setBusyId(id);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/registrations/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
+      const res = await fetch(
+        `${API_BASE_URL}/api/admin/registrations/${id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status }),
+        },
+      );
+
+      if (res.status === 401) {
+        onSignOut();
+        return;
+      }
 
       if (!res.ok) {
         const errBody = (await res.json().catch(() => ({}))) as {
@@ -198,9 +216,21 @@ export function AdminDashboard({
     setBusyId(item.id);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/registrations/${item.id}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `${API_BASE_URL}/api/admin/registrations/${item.id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (res.status === 401) {
+        onSignOut();
+        return;
+      }
+
       if (!res.ok) {
         const errBody = (await res.json().catch(() => ({}))) as {
           error?: string;
@@ -216,12 +246,51 @@ export function AdminDashboard({
     }
   }
 
-  const exportParams = new URLSearchParams({
-    insurance: insuranceFilter,
-    status: statusFilter,
-  });
-  if (debouncedQuery.trim()) {
-    exportParams.set("q", debouncedQuery.trim());
+  async function handleExportCsv() {
+    setExporting(true);
+    setError(null);
+    try {
+      const exportParams = new URLSearchParams({
+        insurance: insuranceFilter,
+        status: statusFilter,
+      });
+      if (debouncedQuery.trim()) {
+        exportParams.set("q", debouncedQuery.trim());
+      }
+
+      const res = await fetch(
+        `${API_BASE_URL}/api/admin/registrations/export?${exportParams.toString()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (res.status === 401) {
+        onSignOut();
+        return;
+      }
+
+      if (!res.ok) {
+        setError("خطا در دریافت خروجی CSV.");
+        return;
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "registrations.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("خطا در دریافت خروجی CSV.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -238,8 +307,8 @@ export function AdminDashboard({
               </h1>
               <p className="text-xs text-slate-400">
                 مدیر فعال:{" "}
-                <span className="text-slate-200">
-                  {adminName || adminEmail}
+                <span className="text-slate-200" dir="ltr">
+                  {adminUsername}
                 </span>
               </p>
             </div>
@@ -253,12 +322,29 @@ export function AdminDashboard({
               <Home className="h-4 w-4" />
               فرم ثبت‌نام
             </Link>
-            <SignOutButton />
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
+            >
+              <LogOut className="h-4 w-4" />
+              خروج
+            </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+        {!passwordProtected && (
+          <div className="flex items-center gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>
+              حالت موقت بدون رمز فعال است (`root` بدون رمز عبور). پس از تعیین
+              نام کاربری و رمز عبور نهایی، آن را در بک‌اند تنظیم کنید.
+            </span>
+          </div>
+        )}
+
         {/* Stats cards */}
         <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
@@ -359,13 +445,19 @@ export function AdminDashboard({
               بروزرسانی
             </button>
 
-            <a
-              href={`/api/admin/registrations/export?${exportParams.toString()}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+            <button
+              type="button"
+              onClick={() => void handleExportCsv()}
+              disabled={exporting}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
             >
-              <Download className="h-4 w-4" />
+              {exporting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
               خروجی CSV
-            </a>
+            </button>
           </div>
         </section>
 
@@ -381,7 +473,7 @@ export function AdminDashboard({
         {/* Table */}
         <section className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-right text-sm">
+            <table className="w-full min-w-[780px] text-right text-sm">
               <thead className="border-b border-white/10 bg-slate-950/60 text-xs text-slate-400">
                 <tr>
                   <th className="px-4 py-3.5 font-medium">نام و نام خانوادگی</th>
@@ -442,33 +534,15 @@ export function AdminDashboard({
                           {item.teamName}
                         </td>
                         <td className="px-4 py-3.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                                item.hasSportsInsurance
-                                  ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
-                                  : "border-slate-600/50 bg-slate-800 text-slate-400"
-                              }`}
-                            >
-                              {item.hasSportsInsurance ? "دارد" : "ندارد"}
-                            </span>
-                            {item.hasInsuranceCard && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setCardError(false);
-                                  setViewingCard({
-                                    id: item.id,
-                                    fullName: item.fullName,
-                                  });
-                                }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-xs text-cyan-300 transition hover:bg-cyan-500/20"
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                                کارت بیمه
-                              </button>
-                            )}
-                          </div>
+                          <span
+                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                              item.hasSportsInsurance
+                                ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+                                : "border-slate-600/50 bg-slate-800 text-slate-400"
+                            }`}
+                          >
+                            {item.hasSportsInsurance ? "دارد" : "ندارد"}
+                          </span>
                         </td>
                         <td className="px-4 py-3.5">
                           <span
@@ -555,46 +629,6 @@ export function AdminDashboard({
           )}
         </section>
       </main>
-
-      {/* Secure Insurance Card Modal */}
-      {viewingCard && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          onClick={() => setViewingCard(null)}
-        >
-          <div
-            className="w-full max-w-2xl rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white">
-                تصویر کارت بیمه ورزشی — {viewingCard.fullName}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setViewingCard(null)}
-                className="rounded-lg border border-white/10 p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex min-h-[240px] items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-slate-950 p-2">
-              {cardError ? (
-                <p className="text-sm text-rose-300">
-                  خطا در بارگذاری تصویر کارت بیمه.
-                </p>
-              ) : (
-                <img
-                  src={`/api/admin/registrations/${viewingCard.id}/insurance-card`}
-                  alt={`کارت بیمه ورزشی ${viewingCard.fullName}`}
-                  onError={() => setCardError(true)}
-                  className="max-h-[70vh] w-auto rounded-lg object-contain"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

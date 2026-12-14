@@ -1,25 +1,33 @@
 import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
-  // Declare your Neon services here
-  auth: true,
-  buckets: {
-    "insurance-cards": {
-      access: "private",
+  auth: false,
+  functions: {
+    api: {
+      name: "register api",
+      source: "backend/index.ts",
+      env: {
+        ADMIN_USERNAME: { value: process.env.ADMIN_USERNAME, required: true },
+        ADMIN_PASSWORD_HASH: {
+          value: process.env.ADMIN_PASSWORD_HASH,
+          required: false,
+        },
+        ADMIN_SESSION_SECRET: {
+          value: process.env.ADMIN_SESSION_SECRET,
+          required: true,
+        },
+        ALLOWED_ORIGINS:
+          "https://salonvarzeshi.github.io,http://localhost:3000",
+      },
     },
   },
-  // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {
-      // Default branch: no overrides, uses project defaults
       return {};
     }
     if (!branch.exists) {
-      // New non-default branches: auto-expire
-      // Run `neon checkout <name>` to create a new branch with these settings
       return { ttl: "7d" };
     }
-    // Existing branch: no changes
     return {};
   },
 });

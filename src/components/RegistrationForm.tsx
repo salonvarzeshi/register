@@ -10,6 +10,7 @@ import {
   Trash2,
   UploadCloud,
 } from "lucide-react";
+import { API_BASE_URL } from "@/lib/api";
 
 type FieldErrors = Partial<
   Record<
@@ -99,26 +100,26 @@ export function RegistrationForm() {
       return;
     }
 
+    if (!API_BASE_URL) {
+      setErrorMessage("آدرس سرور API پیکربندی نشده است.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append("fullName", fullName.trim());
-      formData.append("nationalId", nationalId.trim());
-      formData.append("phone", phone.trim());
-      formData.append("teamName", teamName.trim());
-      formData.append(
-        "hasSportsInsurance",
-        hasInsurance === "yes" ? "true" : "false",
-      );
-      formData.append("website", websiteHoneypot);
-
-      if (hasInsurance === "yes" && cardFile) {
-        formData.append("insuranceCard", cardFile);
-      }
-
-      const res = await fetch("/api/registrations", {
+      const res = await fetch(`${API_BASE_URL}/api/registrations`, {
         method: "POST",
-        body: formData,
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          nationalId: nationalId.trim(),
+          phone: phone.trim(),
+          teamName: teamName.trim(),
+          hasSportsInsurance: hasInsurance === "yes",
+          website: websiteHoneypot,
+        }),
       });
 
       const data = (await res.json().catch(() => ({}))) as {
@@ -345,7 +346,7 @@ export function RegistrationForm() {
             <div>
               <div className="text-sm font-semibold">بله، بیمه ورزشی دارم</div>
               <div className="mt-0.5 text-xs text-slate-400">
-                امکان بارگذاری تصویر کارت بیمه
+                امکان انتخاب تصویر کارت بیمه
               </div>
             </div>
             <ShieldCheck
@@ -416,7 +417,7 @@ export function RegistrationForm() {
                 برای انتخاب تصویر کلیک کنید
               </span>
               <span className="mt-1 text-xs text-slate-400">
-                فرمت‌های مجاز: JPG، PNG، WebP (حداکثر ۵ مگابایت)
+                فقط جهت پیش‌نمایش در فرم (در سرور ذخیره نمی‌شود)
               </span>
               <input
                 ref={fileInputRef}
@@ -445,7 +446,8 @@ export function RegistrationForm() {
                   </span>
                 </div>
                 <p className="mt-1 text-slate-400">
-                  حجم: {(cardFile.size / 1024).toFixed(0)} کیلوبایت
+                  حجم: {(cardFile.size / 1024).toFixed(0)} کیلوبایت (فقط پیش‌نمایش
+                  محلی)
                 </p>
               </div>
             </div>
